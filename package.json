@@ -1,0 +1,57 @@
+{
+  "name": "adobe-stock-mcp",
+  "version": "0.1.0",
+  "description": "Local MCP server, CLI, and credit-expiry ledger for managing Adobe Stock workflows.",
+  "author": "Jamin Giersbach",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/asleepwithdreams/adobe-stock-mcp.git"
+  },
+  "homepage": "https://github.com/asleepwithdreams/adobe-stock-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/asleepwithdreams/adobe-stock-mcp/issues"
+  },
+  "keywords": [
+    "adobe-stock",
+    "mcp",
+    "model-context-protocol",
+    "cli",
+    "typescript",
+    "credit-tracking"
+  ],
+  "type": "module",
+  "bin": {
+    "adobe-stock-mcp": "dist/index.js",
+    "adobe-stock": "dist/cli-bin.js"
+  },
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsc --watch",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cli": "node dist/cli-bin.js",
+    "search": "node dist/cli-bin.js search",
+    "info": "node dist/cli-bin.js info",
+    "login": "node dist/cli-bin.js login",
+    "license": "node dist/cli-bin.js license",
+    "download": "node dist/cli-bin.js download",
+    "stock-status": "node dist/cli-bin.js stock-status",
+    "balance": "node dist/cli-bin.js balance",
+    "shortlist": "node dist/cli-bin.js shortlist",
+    "approve": "node dist/cli-bin.js approve",
+    "record": "node dist/cli-bin.js record"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.6.0",
+    "vitest": "^2.1.0"
+  },
+  "engines": { "node": ">=20" }
+}

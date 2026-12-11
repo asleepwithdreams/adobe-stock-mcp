@@ -1,0 +1,9 @@
+{
+  "plan": { "monthlyAllowance": 10, "rolloverCap": 120, "allocationDayOfMonth": 5 },
+  "mode": "shortlist",
+  "reserveFloor": 20,
+  "maxPerRun": 10,
+  "riskWindowDays": 7,
+  "forecastMonths": 3,
+  "themes": []
+}

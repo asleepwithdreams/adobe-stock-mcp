@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.log
+.adobe-stock-mcp/
+.DS_Store
+.stock-queue/
+.stock-ledger.json
+stock.config.json
+.claude/settings.local.json
