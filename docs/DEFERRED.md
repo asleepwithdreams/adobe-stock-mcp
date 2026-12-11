@@ -1,10 +1,9 @@
 # Deferred work
 
-Everything known-but-not-done, as of 2026-08-01 (merge commit `5b5a3d8`). Nothing
-here blocks using what is built. Recorded so it does not have to be rediscovered.
+Everything known-but-not-done, updated for `v0.2.0`. Nothing here blocks using what is built.
+Recorded so it does not have to be rediscovered.
 
-Status at the time of writing: 221 tests passing, build clean, local and GitHub
-in sync, no open PRs or issues.
+Status: 227 mocked unit tests passing, strict ESLint + TypeScript typecheck clean, CI green.
 
 ---
 
@@ -72,13 +71,8 @@ Each was assessed during the whole-branch reviews and consciously deferred.
 | `src/topup/credits.ts` | `forecastRisk` seeds its date from `nextAllocation(now)`, which at exactly the allocation instant (UTC midnight on the allocation day) names a date already applied to the projection. Unreachable today because the forecast only prints when `creditsAtRisk` is 0, which forces `allocationsAway >= 2`. |
 | `src/topup/commands.ts` | `dispatchTopup`'s catch is unconditional, so a genuine programming error (`TypeError`, etc.) presents identically to a user-input mistake, with no stack. Consider narrowing, or dumping the stack behind an env var. |
 | `src/topup/commands.ts` | Auto mode ignores `softDuplicateOf`. The near-duplicate warning is rendered for a human on the contact sheet but discarded in the auto path. |
-| `src/topup/shortlist.ts` | No scheme allowlist on `thumbnailUrl`. A `javascript:` or `data:` URL renders as-is in an `img src`. Not executable in image context, so defense-in-depth only. |
 | `src/topup/shortlist.ts` | `assetId` and `softDuplicateOf` are interpolated without escaping, relying on the compile-time `number` type. Safe now that both parse boundaries validate with `requireInt`; revisit if a new ingestion path appears. |
 | `src/cli-bin.ts` | Top-up state resolves against the nearest ancestor containing a `package.json`. A globally-linked `adobe-stock record` run from a *different* npm project writes a new ledger there and the real one never sees the purchase. Documented in [CLI.md](CLI.md); a `--project` flag or an env override would close it. |
-| `src/topup/commands.ts` | `queueId` is not validated as a path segment, so `shortlist -- ../../tmp/x` writes outside `.stock-queue/`. User-supplied, so low severity. |
-| `src/config.ts` | A non-numeric `ADOBE_OAUTH_REDIRECT_PORT` yields `NaN`, producing `localhost:NaN` in the redirect URI. Pre-dates this work. |
-| `src/auth/token-manager.ts` | The "refresh response omits `refresh_token` → keep the previous one" path is correct but untested. |
-| `src/stock/client.ts` | Download extension mapping misses `Content-Type` values carrying a charset (`image/jpeg;charset=…`), falling back to `.jpg`. Harmless in practice. |
 
 ---
 

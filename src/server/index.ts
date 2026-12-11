@@ -14,7 +14,7 @@ export async function main(): Promise<void> {
   const tokenManager = new TokenManager(config);
   const client = new StockClient(config, () => tokenManager.getAccessToken());
 
-  const server = new McpServer({ name: "adobe-stock-mcp", version: "0.1.0" });
+  const server = new McpServer({ name: "adobe-stock-mcp", version: "0.2.0" });
   registerTools(server, { config, client, tokenManager });
 
   const transport = new StdioServerTransport();

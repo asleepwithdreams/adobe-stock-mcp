@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-10
+
+### Added
+- GitHub Actions CI workflow (`.github/workflows/ci.yml`) running lint, strict TypeScript typechecking (source + tests), Vitest suite, build check on Node 20 & 22, and full-history `gitleaks` secret scanning.
+- ESLint flat config (`eslint.config.js` with `typescript-eslint`, enforcing zero `any` in production source) and `tsconfig.typecheck.json`.
+- `AGENTS.md` and `CLAUDE.md` defining repository invariants, money-safety rules, mocked-test requirements, and PR verification gates.
+- Mermaid architecture diagram, CI/license badges, 2-minute offline quickstart, and "Key Engineering Decisions" in `README.md`.
+- 6 new regression unit tests (227 total) covering path-traversal validation, thumbnail URL scheme filtering, parameterized `Content-Type` headers, and OAuth refresh-token retention.
+
+### Fixed
+- **Security:** Enforced strict single-path-segment validation (`requireSafeQueueId`) on `queueId` across `shortlist`, `approve`, and `record` commands to block directory traversal.
+- **Security:** Added `http:`/`https:` URL scheme allowlist (`sanitizeThumbnailUrl`) for `<img src>` attributes in generated `shortlist.html` contact sheets.
+- Normalized `Content-Type` headers by stripping MIME parameters (e.g., `; charset=utf-8`) before inferring download file extensions in `StockClient.download`.
+- Replaced remaining `any` casts in `StockClient` with explicit wire-format TypeScript interfaces.
+- Synced `docs/DEFERRED.md` to remove resolved items.
+
 ## [0.1.0] - 2026-12-10
 
 ### Added

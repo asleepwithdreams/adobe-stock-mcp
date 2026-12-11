@@ -1,121 +1,111 @@
 # Adobe Stock MCP
 
-Tools for managing an Adobe Stock workflow: a **credit tracking system** that stops plan credits
-from expiring unused, and an **MCP server + CLI** for searching, licensing, and downloading assets.
+[![CI](https://github.com/asleepwithdreams/adobe-stock-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/asleepwithdreams/adobe-stock-mcp/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Node.js](https://img.shields.io/badge/node-%3E%3D20-brightgreen.svg)](package.json)
 
-Node 20+. 221 unit tests passing (mocked HTTP/IO — no live API key required).
+A local TypeScript **credit-expiry ledger** and **stdio MCP server + CLI** for Adobe Stock workflows — built with strict money-safety guards, zero-credential offline testability (227 Vitest tests), and full CI verification.
 
 ---
 
-## What works right now
+## What Works Today
 
-The repo has two halves with very different requirements. **Read this table before anything else.**
+This repository has two decoupled halves with different credential requirements:
 
-| Half | Works today? | Needs |
+| Subsystem | Works today? | Requirements |
 |---|---|---|
-| **Credit tracking** — `stock-status`, `balance`, `shortlist`, `approve`, `record` | ✅ Yes, fully | Nothing. No API key, no login, no network. |
-| **Search / license / download** — the 5 MCP tools and their CLI equivalents | ⚠️ Code-complete and tested, but cannot authenticate | An Adobe Stock API key, which requires a Stock for Enterprise entitlement — see [The credential gate](#the-credential-gate) |
+| **Credit top-up & ledger CLI** — `stock-status`, `balance`, `shortlist`, `approve`, `record` | ✅ Yes, fully offline | Node.js 20+ only. No API key, no login, no network. |
+| **MCP server & API CLI** — 5 MCP tools (`adobe_stock_*`) + `search`, `info`, `login`, `license`, `download` | ⚠️ Code-complete & tested against mocks; blocked on Adobe entitlement | An Adobe Stock API key (restricted to **Stock for Enterprise** since Nov 2024 — see [The Credential Gate](#the-credential-gate)). |
 
-**The practical consequence:** searching and licensing happen through **Claude's built-in Adobe
-connector** (no API key needed), and this repo tracks the results. That combination is a complete,
-working workflow today. The MCP server is the standalone path for when credentials exist.
+**Practical workflow today:** Use the offline credit ledger and shortlist review loop here alongside Claude's built-in Adobe connector (which needs no API key) for search and user-approved licensing. When Enterprise credentials are available, the standalone stdio MCP server works out of the box.
 
 ---
 
-## If you are an AI agent, start here
+## Architecture
 
-Route by what the user asked for:
+```mermaid
+flowchart LR
+  subgraph Offline["Offline Credit Top-Up & Ledger (No Credentials)"]
+    CLI1["CLI: stock-status / balance / shortlist / approve / record"]
+    Topup["src/topup/ (pure domain + validators)"]
+    State[("Local Gitignored State\nstock.config.json\n.stock-ledger.json\n.stock-queue/")]
+    CLI1 --> Topup --> State
+  end
 
-| User says… | Do this |
-|---|---|
-| "Am I about to lose Stock credits?" / "check my credits" | `npm run stock-status` — free, instant, no credentials. |
-| "Top up my credits" / "spend my credits before they expire" | Invoke the **`stock-topup` skill** (`.claude/skills/stock-topup/SKILL.md`). It drives the full loop. |
-| "Find me an image of X" | Search with the Adobe connector (`asset_search`, `entityScope: "StockAsset"`). Do **not** reach for this repo's `search` command — it has no working API key. |
-| "License this asset" | Adobe connector (`asset_license_and_download_stock`), **only after explicit user approval for that specific asset**. Then immediately `npm run record -- --queue <id> --asset <id>:<cost>`. |
-| "I licensed something outside the tool" | `npm run record …` to log it, then `npm run balance -- <credits>` with the real figure from stock.adobe.com. |
-| "Set this up as an MCP server" | See [MCP client setup](#mcp-client-setup) — and tell them about the credential gate first. |
-
-**Three rules that matter more than anything else here:**
-
-1. **Licensing spends real money and is not refundable.** Never license without the user's explicit
-   go-ahead for that specific run. This applies to the connector too, not just this repo's tools.
-2. **Always `record` immediately after licensing**, in the same run. The ledger is the only
-   cross-queue memory; a license that is never recorded is invisible forever and the projected
-   balance silently drifts wrong.
-3. **`--asset <id>:<cost>` always needs the cost.** A bare `--asset 222` is rejected on purpose —
-   defaulting to `0` would record a paid license as free. Use `:0` only for genuinely free-tier assets.
-
-Full agent-facing detail: [docs/INTEGRATION.md](docs/INTEGRATION.md) (MCP tool contracts) and
-[docs/CREDITS.md](docs/CREDITS.md) (the credit workflow).
+  subgraph MCP["Standalone MCP Server & API CLI (Enterprise Credentials)"]
+    Client["MCP Client (stdio) or CLI"]
+    Server["src/server/ (5 Zod-validated tools)"]
+    Auth["src/auth/ (IMS OAuth 2.0 + 0600 token store)"]
+    Stock["src/stock/ (typed REST client + safety guards)"]
+    Adobe[("Adobe Stock REST API\n& Adobe IMS")]
+    Client --> Server --> Stock
+    Stock --> Auth --> Adobe
+    Stock --> Adobe
+  end
+```
 
 ---
 
-## Quickstart
+## 2-Minute Local Setup
+
+Try the credit-expiry ledger and test suite immediately — **no Adobe API keys required**:
 
 ```bash
-npm install
+git clone https://github.com/asleepwithdreams/adobe-stock-mcp.git
+cd adobe-stock-mcp
+npm ci
 npm run build
 npm test
 ```
 
-That is enough to use the credit half. No `.env` required:
-
-```bash
-npm run stock-status
-```
-
-On a fresh clone with no recorded balance, that prints:
-
-```
-No credit balance recorded yet.
-Check your balance at https://stock.adobe.com (profile menu), then run:
-  npm run balance -- <credits>
-```
-
-Then copy the config template and set your real plan numbers:
+Initialize your local (gitignored) plan config and check your credit expiry forecast:
 
 ```bash
 cp stock.config.example.json stock.config.json
+npm run balance -- 107
+npm run stock-status
 ```
 
-Only add credentials if you actually have an Adobe Stock API key:
+Only create `.env` if you have an Adobe Stock for Enterprise API key:
 
 ```bash
 cp .env.example .env      # fill in ADOBE_API_KEY and ADOBE_CLIENT_SECRET
 ```
 
-`.env` is read from the working directory by both the server and the CLI. Variables already set in
-the environment always win, so an MCP client passing credentials inline overrides the file.
+`.env` is loaded from the current working directory; variables already present in the environment always take precedence.
+
+---
+
+## Key Engineering Decisions
+
+- **Defense-in-depth money safety:** Adobe's `Content/License` endpoint charges a credit on an unlicensed asset *even when `license_again=false`*. To eliminate accidental charges, `adobe_stock_license` requires explicit `confirm: true` (`--confirm` in CLI), `StockClient.download()` performs a mandatory read-only `Content/Info` ownership check before ever calling `Content/License`, and `record` rejects bare `--asset <id>` arguments so paid licenses are never silently recorded as `0` credits.
+- **Chronological balance simulation & fail-loud validation:** Rollover caps (12× monthly allowance) clamp monthly allocations sequentially rather than in aggregate, so `src/topup/credits.ts` simulates allocations chronologically and forecasts multi-month expiry risk. All human- or agent-edited JSON files and `queueId` path segments are validated strictly at the boundary (`src/topup/validate.ts`), and `renderShortlist()` enforces HTML escaping plus an `http:`/`https:` scheme allowlist.
+- **Zero-network deterministic testability:** HTTP calls (`fetchImpl`), clock reads (`now`), OAuth hooks (`TokenManagerDeps`), and file I/O (`TopupIO`) are injected at module boundaries, allowing all 227 tests to verify real error paths, concurrency coalescing, and security invariants in under 1 second with zero live credentials.
+- **Transparent handling of Adobe's API restriction:** Rather than pretending personal accounts can mint Stock API keys after Adobe's November 2024 policy change, the repo cleanly separates the immediately useful offline credit ledger from the Enterprise-gated MCP transport and documents the exact entitlement paths upfront.
 
 ---
 
 ## Commands
 
-### Credit tracking — works today, no credentials
+### Credit Tracking — Works Offline, No Credentials
 
 | Command | Purpose |
 |---|---|
-| `npm run stock-status` | Balance, how stale it is, next allocation, credits at risk or a forecast |
-| `npm run balance -- <credits>` | Record a balance you read off stock.adobe.com |
-| `npm run shortlist -- <queueId>` | Render `candidates.json` into a checkbox contact sheet (`shortlist.html`) |
-| `npm run approve -- <queueId> [--picks 1,2,3]` | Record approved picks; prints the ids to license |
-| `npm run record -- --queue <id> --asset <id>:<cost> …` | Write licensed assets into the ledger |
+| `npm run stock-status` | Balance, staleness, next allocation, credits at risk, or multi-month forecast |
+| `npm run balance -- <credits>` | Record an observed balance from stock.adobe.com |
+| `npm run shortlist -- <queueId>` | Render `candidates.json` into a self-contained HTML contact sheet (`shortlist.html`) |
+| `npm run approve -- <queueId> [--picks 1,2,3]` | Record approved picks; prints IDs to license (blocks duplicate unrecorded approvals) |
+| `npm run record -- --queue <id> --asset <id>:<cost> …` | Write licensed assets into the ledger (explicit cost required) |
 
-These never call the Adobe API. They read and write local state (all gitignored so personal
-purchase history and themes stay on your machine): `.stock-ledger.json` (the durable record),
-`stock.config.json` (plan settings), and `.stock-queue/` (per-run working files).
+Local state files (`.stock-ledger.json`, `stock.config.json`, `.stock-queue/`) are **gitignored** so personal purchase history and search themes stay on your machine.
 
-> **Run these from this project directory.** State files resolve against the nearest ancestor
-> containing a `package.json`. A globally-linked `adobe-stock record …` run from a *different* npm
-> project will create a new ledger there, and the real one never sees the purchase.
+> **Run top-up commands from this project directory.** State files resolve against the nearest ancestor containing a `package.json`.
 
-Why this exists: plan credits roll over only up to a cap (12× the monthly allowance). At the cap,
-each new monthly allocation destroys the oldest credits instead of adding to the balance. Full
-explanation, worked example, config reference, and the step-by-step loop: [docs/CREDITS.md](docs/CREDITS.md).
+Full workflow, worked example, and config reference: [docs/CREDITS.md](docs/CREDITS.md).
 
-### Search / license / download — needs an API key
+### Search / License / Download — Requires Enterprise API Key
 
-| MCP tool | CLI | Purpose | Cost |
+| MCP Tool | CLI | Purpose | Cost |
 |---|---|---|---|
 | `adobe_stock_search` | `npm run search -- "<query>"` | Search images by keyword | free |
 | `adobe_stock_login` | `npm run login` | One-time browser OAuth login | free |
@@ -123,70 +113,34 @@ explanation, worked example, config reference, and the step-by-step loop: [docs/
 | `adobe_stock_license` | `npm run license -- <id> --confirm` | License an asset | **spends a credit** |
 | `adobe_stock_download` | `npm run download -- <id>` | Save a licensed asset's full-res file | free |
 
-Search needs only the API key. Licensing and downloading additionally require the OAuth login.
-Argument types, return formats, error semantics, and the token lifecycle:
-[docs/INTEGRATION.md](docs/INTEGRATION.md). CLI flags and exit codes: [docs/CLI.md](docs/CLI.md).
-
-`--` is required by npm — everything after it goes to the command rather than to npm. Both
-`--flag value` and `--flag=value` work.
+Tool contracts, error semantics, and OAuth token lifecycle: [docs/INTEGRATION.md](docs/INTEGRATION.md). CLI flags and exit codes: [docs/CLI.md](docs/CLI.md).
 
 ---
 
-## Safety model
+## The Credential Gate
 
-Two guards exist because Adobe charges real money, and both are enforced in code and covered by
-tests:
-
-- **`adobe_stock_license` refuses unless `confirm: true`** (CLI: `--confirm`). Called without it,
-  it returns a refusal, makes no network call, and spends nothing. Safe to call speculatively just
-  to see the guard fire.
-- **`adobe_stock_download` never licenses anything.** It checks read-only `Content/Info` first and
-  refuses if the asset is not already licensed — because Adobe's `Content/License` endpoint charges
-  a credit on an unlicensed asset *even with* `license_again=false`. This tool cannot spend money.
-
-On the credit side, `approve` refuses to run if a previous approval on the same queue produced picks
-that were never recorded — re-approving in that state could tell an agent to buy the same assets
-twice. That guard is **queue-scoped**; it does not catch a stalled queue if the next run uses a new
-`queueId`. Rule 2 above is the real protection.
-
----
-
-## The credential gate
-
-The MCP server and the `search`/`info`/`license`/`download` CLI commands cannot authenticate,
-because no API key can be issued for a Personal or Creative Cloud plan.
-
-Verified against [Adobe's docs](https://developer.adobe.com/stock/docs/getting-started/) on
-**2026-08-04** — still current as of that date:
+The MCP server and `search`/`info`/`license`/`download` CLI commands require an Adobe Stock API key, which Adobe restricted in November 2024 ([Adobe Stock API docs](https://developer.adobe.com/stock/docs/getting-started/)):
 
 > "Beginning in November, 2024, the Stock API will only be available to Stock for Enterprise customers."
 
 Two separate gates apply:
 
-1. **Stock for Enterprise entitlement.** Without it, "Adobe Stock" does not appear in the
-   Add-an-API list in the Developer Console at all.
-2. **OAuth User credential approval.** This server uses OAuth User auth (browser login, acting as a
-   specific user). Adobe requires separate Prerelease-program approval for that credential type
-   *even for Enterprise customers*. Server-to-server credentials do not have this problem.
+1. **Stock for Enterprise entitlement:** Creative Cloud and Personal Stock plans cannot add the Adobe Stock API in the Adobe Developer Console.
+2. **OAuth User credential approval:** Browser-based OAuth User credentials require separate approval through Adobe's Prerelease program even for Enterprise customers.
 
-| Path forward | Gets you |
+| Path Forward | Access Granted |
 |---|---|
-| Adobe Affiliate Program | Search API only — `license`/`download` never work |
-| Adobe Prerelease program | Full API including OAuth User; application + survey, approvals prioritized to active non-trial plans |
-| Stock for Enterprise | The entitlement, then still apply separately for OAuth User |
+| Adobe Affiliate Program | Search API only (`license`/`download` unavailable) |
+| Adobe Prerelease Program | Full API including OAuth User (application + survey required) |
+| Stock for Enterprise | API entitlement, plus separate OAuth User approval |
 
-**This blocks nothing else.** The credit workflow above is unaffected, and search/license/download
-work today through Claude's Adobe connector. Because these code paths have never run against the
-live API, they are covered by mocked tests only — treat the first live run as unverified.
-
-If credentials ever arrive: `adobe_stock_license_info` already returns real quota, which would
-replace the manual `balance` command and eliminate projection drift entirely.
+Because live API calls are blocked without an Enterprise entitlement, `src/stock/` and `src/auth/` are verified against mocked HTTP/OAuth tests only — treat your first live run against Adobe's endpoints as an integration check.
 
 ---
 
-## MCP client setup
+## MCP Client Setup
 
-Requires working credentials — see above.
+Requires working Enterprise credentials (run `npm run build` first; entry point is `dist/index.js`):
 
 ```bash
 claude mcp add adobe-stock -- node /absolute/path/to/adobe-stock-mcp/dist/index.js
@@ -209,41 +163,34 @@ Or in `.mcp.json` / `claude_desktop_config.json`:
 }
 ```
 
-Use an **absolute** path — the server does not resolve relative paths against the client's working
-directory. Transport is stdio only; there is no HTTP/SSE listener. On startup the server writes
-`adobe-stock-mcp server connected (stdio)` to **stderr** — that line is not an error.
-
-Run `npm run build` first; the entry point is `dist/index.js`.
+Use an **absolute** path. Transport is `stdio` only; on startup the server writes `adobe-stock-mcp server connected (stdio)` to `stderr`.
 
 ---
 
-## Documentation map
+## Documentation Map
 
-| Read | For |
+| Document | Purpose |
 |---|---|
+| [AGENTS.md](AGENTS.md) | Repo invariants, money-safety rules, mocked-test policy, and PR verification gates |
 | [docs/INTEGRATION.md](docs/INTEGRATION.md) | MCP tool contracts: arg types, costs, returns, errors, auth lifecycle |
-| [docs/CLI.md](docs/CLI.md) | Every command, flag, exit code, and troubleshooting entry |
+| [docs/CLI.md](docs/CLI.md) | Every CLI command, flag, exit code, and troubleshooting entry |
 | [docs/CREDITS.md](docs/CREDITS.md) | Why credits expire, the top-up loop, file formats, config reference |
-| [docs/DEFERRED.md](docs/DEFERRED.md) | Known limitations, deferred findings, unstarted milestones |
-| [.claude/skills/stock-topup/SKILL.md](.claude/skills/stock-topup/SKILL.md) | The agent-executable top-up procedure |
+| [docs/DEFERRED.md](docs/DEFERRED.md) | Remaining known limitations and unstarted milestones |
+| [.claude/skills/stock-topup/SKILL.md](.claude/skills/stock-topup/SKILL.md) | Agent-executable credit top-up procedure |
+| [SECURITY.md](SECURITY.md) | Vulnerability reporting and security design principles |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Branching, Conventional Commits, and local verification checklist |
+| [CHANGELOG.md](CHANGELOG.md) | Release history |
 
-## Project layout
+## Project Layout
 
-```
-src/auth/      OAuth: IMS calls, browser login, token storage and refresh
-src/stock/     Adobe Stock REST client (search, license info, license, download)
-src/server/    MCP server: registration of the 5 tools, output formatting
-src/topup/     Credit ledger, forecasting, shortlist rendering, approval guards
+```text
+src/auth/      OAuth: IMS calls, browser login, token storage (0600), and refresh coalescing
+src/stock/     Typed Adobe Stock REST client (search, license info, license, download)
+src/server/    Stdio MCP server: 5 Zod-validated tools and output formatting
+src/topup/     Credit ledger, chronological forecasting, dedupe, shortlist HTML, validators
 src/cli.ts     CLI argument parsing and command dispatch
-docs/          Integration guide, CLI reference, credit workflow, deferred work
+docs/          Integration guide, CLI reference, credit workflow, deferred items
 ```
-
-## Requirements
-
-- Node.js 20+ (developed on v22)
-- For the credit half: nothing else
-- For search/license/download: an Adobe Stock plan with quota, plus Developer Console credentials
-  subject to the gate above
 
 ## License
 
