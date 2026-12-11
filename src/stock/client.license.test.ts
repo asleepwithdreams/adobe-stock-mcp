@@ -134,4 +134,27 @@ describe("StockClient.download", () => {
     await expect(client.download(42, "Standard", dir)).rejects.toBeInstanceOf(StockApiError);
     expect(calledUrls.some(u => u.includes("/Content/License"))).toBe(false);
   });
+
+  it("strips parameters from Content-Type when inferring file extension", async () => {
+    const fileBytes = new Uint8Array([9, 8, 7]);
+    const fetchImpl = vi.fn(async (url: any) => {
+      const s = String(url);
+      if (s.includes("/Content/Info")) {
+        return jsonResponse({ contents: { "99": { purchase_details: { state: "purchased" } } } });
+      }
+      if (s.includes("/Content/License")) {
+        return jsonResponse({ contents: { "99": { purchase_details: { state: "purchased", url: "https://dl.example/download" } } } });
+      }
+      return {
+        ok: true,
+        status: 200,
+        arrayBuffer: async () => fileBytes.buffer,
+        headers: new Map([["content-type", "IMAGE/PNG; charset=utf-8"]]),
+      } as unknown as Response;
+    });
+    const client = new StockClient(config, async () => "TOK", fetchImpl as unknown as typeof fetch);
+    const dir = tmp();
+    const path = await client.download(99, "Standard", dir);
+    expect(path).toBe(join(dir, "adobe-stock-99.png"));
+  });
 });

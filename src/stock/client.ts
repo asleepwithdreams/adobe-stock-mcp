@@ -24,6 +24,37 @@ const RESULT_COLUMNS = [
   "is_licensed",
 ];
 
+interface AdobeSearchFileWire {
+  id: number;
+  title?: string;
+  thumbnail_url?: string;
+  thumbnail_500_url?: string;
+  comp_url?: string;
+  width?: number;
+  height?: number;
+  creator_name?: string;
+  premium_level_id?: number;
+  is_licensed?: string | boolean;
+}
+
+interface AdobeSearchResponseWire {
+  files?: AdobeSearchFileWire[];
+}
+
+interface AdobeMemberProfileWire {
+  available_entitlement?: { quota?: number };
+  purchase_options?: { state?: string; purchased?: string };
+}
+
+interface AdobePurchaseDetailsWire {
+  state?: string;
+  url?: string;
+}
+
+interface AdobeContentsResponseWire {
+  contents?: Record<string, { purchase_details?: AdobePurchaseDetailsWire }>;
+}
+
 export class StockClient {
   constructor(
     private config: Config,
@@ -57,7 +88,7 @@ export class StockClient {
       const detail = await res.text().catch(() => "");
       throw new StockApiError(`Adobe Stock search failed (${res.status}): ${detail}`, res.status);
     }
-    const data = (await res.json()) as { files?: any[] };
+    const data = (await res.json()) as AdobeSearchResponseWire;
     return (data.files ?? []).map((f) => ({
       id: f.id,
       title: f.title ?? "",
@@ -85,7 +116,7 @@ export class StockClient {
       const detail = await res.text().catch(() => "");
       throw new StockApiError(`Adobe Stock license info failed (${res.status}): ${detail}`, res.status);
     }
-    const data = (await res.json()) as any;
+    const data = (await res.json()) as AdobeMemberProfileWire;
     const state: string = data?.purchase_options?.state ?? "unknown";
     const purchased: string = data?.purchase_options?.purchased ?? "";
     return {
@@ -108,7 +139,7 @@ export class StockClient {
       const detail = await res.text().catch(() => "");
       throw new StockApiError(`Adobe Stock license request failed (${res.status}): ${detail}`, res.status);
     }
-    const data = (await res.json()) as any;
+    const data = (await res.json()) as AdobeContentsResponseWire;
     const entry = data?.contents?.[String(contentId)]?.purchase_details ?? {};
     return {
       contentId,
@@ -127,7 +158,7 @@ export class StockClient {
       const detail = await res.text().catch(() => "");
       throw new StockApiError(`Adobe Stock content info failed (${res.status}): ${detail}`, res.status);
     }
-    const data = (await res.json()) as any;
+    const data = (await res.json()) as AdobeContentsResponseWire;
     const entry = data?.contents?.[String(contentId)]?.purchase_details ?? {};
     const purchaseState: string = entry.state ?? "unknown";
     const isLicensed = entry.state === "purchased";
@@ -156,8 +187,10 @@ export class StockClient {
       throw new StockApiError(`Adobe Stock download failed (${res.status}): ${detail}`, res.status);
     }
     const buf = Buffer.from(await res.arrayBuffer());
-    // Prefer Content-Type header for extension; fall back to URL path; then .jpg.
-    const ct = typeof res.headers?.get === "function" ? res.headers.get("content-type") : undefined;
+    // Prefer Content-Type media type (ignoring optional parameters like `; charset=utf-8`);
+    // fall back to URL path extension; then .jpg.
+    const ctRaw = typeof res.headers?.get === "function" ? res.headers.get("content-type") : undefined;
+    const ct = ctRaw?.split(";")[0]?.trim().toLowerCase();
     const ctExtMap: Record<string, string> = {
       "image/jpeg": ".jpg",
       "image/png": ".png",

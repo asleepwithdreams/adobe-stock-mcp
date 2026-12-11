@@ -9,6 +9,23 @@ export function escapeHtml(s: string): string {
     .replace(/'/g, "&#39;");
 }
 
+/**
+ * Defense-in-depth URL scheme allowlist for `<img src>`. Only `https:` and
+ * `http:` URLs are emitted; `javascript:`, `data:`, `file:`, or unparseable
+ * values collapse to an empty string.
+ */
+export function sanitizeThumbnailUrl(raw: string): string {
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      return "";
+    }
+    return escapeHtml(raw);
+  } catch {
+    return "";
+  }
+}
+
 function card(c: Candidate & { softDuplicateOf?: number }): string {
   const dims = c.width && c.height ? `${c.width}×${c.height}` : "";
   const creator = c.creatorName ? escapeHtml(c.creatorName) : "";
@@ -18,7 +35,7 @@ function card(c: Candidate & { softDuplicateOf?: number }): string {
       : "";
   return `<label class="card">
   <input type="checkbox" value="${c.assetId}" onchange="update()">
-  <img src="${escapeHtml(c.thumbnailUrl)}" alt="${escapeHtml(c.title)}" loading="lazy">
+  <img src="${sanitizeThumbnailUrl(c.thumbnailUrl)}" alt="${escapeHtml(c.title)}" loading="lazy">
   <p class="title">${escapeHtml(c.title)}</p>
   <p class="meta">id ${c.assetId} · ${dims} ${creator}</p>
   ${warn}

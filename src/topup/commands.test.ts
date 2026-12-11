@@ -442,3 +442,24 @@ describe("recordCommand", () => {
     expect(text).toMatch(/skipped 1/i);
   });
 });
+
+describe("queueId path traversal protection", () => {
+  it("rejects traversal queueIds across shortlist, approve, and record without writing files", () => {
+    const io = memoryIO();
+    const now = D("2026-08-03T00:00:00Z");
+
+    const shortlistRes = dispatchTopup({ kind: "shortlist", queueId: "../../tmp/pwn" }, io, now);
+    const approveRes = dispatchTopup({ kind: "approve", queueId: "../escape", picks: [1] }, io, now);
+    const recordRes = dispatchTopup(
+      { kind: "record", queueId: "a/b", assets: [{ assetId: 1, cost: 1 }] },
+      io,
+      now
+    );
+
+    for (const res of [shortlistRes, approveRes, recordRes]) {
+      expect(res.code).toBe(2);
+      expect(res.lines.join("\n")).toMatch(/queueId/);
+    }
+    expect(Object.keys(io.files)).toEqual([]);
+  });
+});

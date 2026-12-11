@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { renderShortlist, escapeHtml } from "./shortlist.js";
+import { renderShortlist, escapeHtml, sanitizeThumbnailUrl } from "./shortlist.js";
 import type { Candidate } from "./types.js";
 
 const candidates: Candidate[] = [
@@ -95,5 +95,19 @@ describe("renderShortlist", () => {
   it("escapes a queue id containing markup", () => {
     const html = renderShortlist(candidates, `q"><script>alert(1)</script>`);
     expect(html).not.toContain("<script>alert(1)</script>");
+  });
+
+  it("blocks non-http(s) thumbnail URL schemes such as javascript: and data:", () => {
+    expect(sanitizeThumbnailUrl("javascript:alert(1)")).toBe("");
+    expect(sanitizeThumbnailUrl("data:text/html,<script>alert(1)</script>")).toBe("");
+    expect(sanitizeThumbnailUrl("file:///etc/passwd")).toBe("");
+    expect(sanitizeThumbnailUrl("not a url")).toBe("");
+
+    const html = renderShortlist(
+      [{ assetId: 1, title: "t", thumbnailUrl: "javascript:alert(1)" }],
+      "2026-08"
+    );
+    expect(html).not.toContain("javascript:");
+    expect(html).toContain(`<img src=""`);
   });
 });

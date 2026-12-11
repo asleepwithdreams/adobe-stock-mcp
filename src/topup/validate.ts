@@ -49,3 +49,18 @@ export function requireStringArray(value: unknown, label: string): string[] {
   });
   return [...(value as string[])];
 }
+
+const SAFE_QUEUE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
+
+/**
+ * Ensures a queue identifier is a single filesystem-safe path segment (no
+ * slashes, drive letters, leading dots, or `..` traversal sequences).
+ */
+export function requireSafeQueueId(value: unknown, label = "queueId"): string {
+  if (typeof value !== "string" || !SAFE_QUEUE_ID_RE.test(value) || value.includes("..")) {
+    throw new Error(
+      `${label} must be a safe path segment (letters, numbers, ".", "_", "-", 1–64 chars, no ".."), got ${JSON.stringify(value)}`
+    );
+  }
+  return value;
+}

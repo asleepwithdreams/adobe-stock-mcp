@@ -21,8 +21,8 @@ export default tseslint.config(
         "error",
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
       ],
-      // Tracked for tightening to "error" in PR #2 once external API JSON parsing drops `any`
-      "@typescript-eslint/no-explicit-any": "warn",
+      // Disallow `any` in production source files
+      "@typescript-eslint/no-explicit-any": "error",
     },
   },
   {
