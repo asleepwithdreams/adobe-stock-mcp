@@ -43,6 +43,17 @@ describe("TokenManager.getAccessToken", () => {
     expect(getSaved()?.refreshToken).toBe("r2");
   });
 
+  it("retains the previous refresh token when refresh response omits refresh_token", async () => {
+    const refresh = vi.fn(async () => ({ access_token: "fresh-no-rt", expires_in: 86400, token_type: "bearer" }));
+    const { tm, getSaved } = mk({
+      stored: { accessToken: "old", refreshToken: "r-original", expiresAt: NOW - 1000 },
+      refresh,
+    });
+    expect(await tm.getAccessToken()).toBe("fresh-no-rt");
+    expect(getSaved()?.accessToken).toBe("fresh-no-rt");
+    expect(getSaved()?.refreshToken).toBe("r-original");
+  });
+
   it("logs in when there are no stored tokens", async () => {
     const login = vi.fn(async () => ({ access_token: "li", refresh_token: "lr", expires_in: 86400, token_type: "bearer" }));
     const { tm, getSaved } = mk({ stored: null, login });

@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { requireInt, requireIntInRange, requireIsoDate, requirePlainObject } from "./validate.js";
+import {
+  requireInt,
+  requireIntInRange,
+  requireIsoDate,
+  requirePlainObject,
+  requireSafeQueueId,
+} from "./validate.js";
 
 describe("requireInt", () => {
   it("accepts a real integer number", () => {
@@ -63,5 +69,19 @@ describe("requirePlainObject", () => {
 
   it("rejects a primitive", () => {
     expect(() => requirePlainObject("nope", "x")).toThrow(/x/);
+  });
+});
+
+describe("requireSafeQueueId", () => {
+  it("accepts single safe path segments", () => {
+    expect(requireSafeQueueId("2026-08")).toBe("2026-08");
+    expect(requireSafeQueueId("q_1.final")).toBe("q_1.final");
+    expect(requireSafeQueueId("q")).toBe("q");
+  });
+
+  it("rejects path traversal and separator characters", () => {
+    for (const bad of ["../../tmp/pwn", "../x", "a/b", "a\\b", "..", ".hidden", "2026..08", "", "a b", "a".repeat(65)]) {
+      expect(() => requireSafeQueueId(bad)).toThrow(/queueId/);
+    }
   });
 });

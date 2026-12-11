@@ -3,7 +3,7 @@ import { parseLedger, serializeLedger, appendLicense, setBalance } from "./ledge
 import { projectedBalance, creditsAtRisk, balanceStalenessDays, nextAllocation, forecastRisk } from "./credits.js";
 import { dedupeCandidates } from "./dedupe.js";
 import { renderShortlist } from "./shortlist.js";
-import { requireInt } from "./validate.js";
+import { requireInt, requireSafeQueueId } from "./validate.js";
 import type { Candidate, Approval } from "./types.js";
 
 const STALE_AFTER_DAYS = 30;
@@ -108,6 +108,7 @@ export function balanceCommand(io: TopupIO, credits: number, now: Date): Command
 }
 
 export function shortlistCommand(io: TopupIO, queueId: string): CommandResult {
+  requireSafeQueueId(queueId);
   const candidates = readCandidates(io, queueId);
   if (candidates === null) {
     return {
@@ -139,6 +140,7 @@ export function approveCommand(
   picks: number[] | null,
   now: Date
 ): CommandResult {
+  requireSafeQueueId(queueId);
   const candidates = readCandidates(io, queueId);
   if (candidates === null) {
     return {
@@ -241,6 +243,7 @@ export function recordCommand(
   assets: Array<{ assetId: number; cost: number }>,
   now: Date
 ): CommandResult {
+  requireSafeQueueId(queueId);
   // By the time record runs, a real charge may already have happened, so this
   // command must never abort on malformed ancillary files — that would leave
   // the ledger permanently out of sync with what was actually purchased.
