@@ -12,7 +12,7 @@ listener; no shared state beyond a token file on disk.
 
 - **Transport:** stdio only. There is no HTTP/SSE transport — a consumer must be able to spawn a
   local process.
-- **Server identity:** name `adobe-stock-mcp`, version `0.1.0`.
+- **Server identity:** name `adobe-stock-mcp`, version `0.2.0`.
 - **Runtime:** Node.js 20+.
 - **Entry point:** `dist/index.js` (run `npm run build` first).
 

@@ -1,6 +1,6 @@
 {
   "name": "adobe-stock-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Local MCP server, CLI, and credit-expiry ledger for managing Adobe Stock workflows.",
   "author": "Jamin Giersbach",
   "license": "MIT",

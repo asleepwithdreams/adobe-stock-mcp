@@ -34,8 +34,10 @@ No Adobe Stock API credentials are required to develop or run the full test suit
 Before opening a pull request, verify locally:
 
 ```bash
-npm run build
+npm run lint
+npm run typecheck
 npm test
+npm run build
 ```
 
 Also double-check `git status` and `git diff` to confirm no `.env`, `.stock-ledger.json`, `stock.config.json`, or personal file paths are staged.
