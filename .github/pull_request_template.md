@@ -7,8 +7,10 @@
 
 ## How Verified
 <!-- Commands run and observed results (no live Adobe Stock credentials required) -->
-- [ ] `npm run build` passes cleanly
+- [ ] `npm run lint` passes cleanly
+- [ ] `npm run typecheck` passes cleanly (source + tests)
 - [ ] `npm test` passes cleanly (mocked HTTP / IO only)
+- [ ] `npm run build` passes cleanly
 - [ ] Checked `git diff` — no secrets, personal paths, `.stock-ledger.json`, or `stock.config.json` included
 
 ## Money-Safety & Security Check (if applicable)
